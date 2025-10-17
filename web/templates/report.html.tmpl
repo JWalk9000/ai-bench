@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AI-Bench Report: {{.ManifestName}}</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 40px; }
+        table { border-collapse: collapse; width: 100%; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        h1 { color: #333; }
+        .summary-section { margin: 20px 0; }
+    </style>
+</head>
+<body>
+    <h1>AI-Bench Report: {{.ManifestName}}</h1>
+    
+    <div class="summary-section">
+        <h2>Summary</h2>
+        <table>
+            <tr><th>Metric</th><th>Value</th></tr>
+            {{range .Summary}}
+            <tr><td>{{.Key}}</td><td>{{.Value}}</td></tr>
+            {{end}}
+        </table>
+    </div>
+    
+    <div class="summary-section">
+        <h2>Host Information</h2>
+        <table>
+            <tr><th>Property</th><th>Value</th></tr>
+            {{range .HostInfo}}
+            <tr><td>{{.Key}}</td><td>{{.Value}}</td></tr>
+            {{end}}
+        </table>
+    </div>
+    
+    <div class="summary-section">
+        <p><strong>Backend:</strong> {{.Backend}}</p>
+        <p><strong>Started:</strong> {{.StartedAt}}</p>
+        <p><strong>Completed:</strong> {{.CompletedAt}}</p>
+    </div>
+</body>
+</html>
