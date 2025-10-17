@@ -77,6 +77,13 @@ docker build -t ghcr.io/your-org/vllm-adapter:latest .
 
 See the full [AI-Bench Development Guide](docs/ai-bench-dev-guide.md) for detailed implementation specifications.
 
+## Release Tagging
+
+To tag a release locally:
+```bash
+git tag -a v0.1.0 -m 'alpha' && git push --tags
+```
+
 ## License
 
 MIT License
