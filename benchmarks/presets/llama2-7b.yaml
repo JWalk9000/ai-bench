@@ -1,0 +1,13 @@
+name: llama2-7b-tensorrt
+backend: tensorrt
+model: meta-llama/Llama-2-7b-hf
+precision: fp16
+batch_size: 1
+duration: 60s
+metrics:
+  - tokens_per_second
+  - latency_ms
+  - power_watts
+  - gpu_util_percent
+options:
+  cuda_visible_devices: 0
