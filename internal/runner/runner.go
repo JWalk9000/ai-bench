@@ -1,9 +1,15 @@
 package runner
 
 import (
+	"context"
 	"fmt"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/your-org/aibench/internal/controller"
 	"github.com/your-org/aibench/internal/manifest"
 )
 
@@ -33,22 +39,85 @@ func runBenchmark(cmd *cobra.Command, args []string) {
 	fmt.Printf("Manifest: %s\n", manifestPath)
 	fmt.Printf("Force Container: %t\n", forceContainer)
 
-	// Parse manifest
 	fmt.Println("\n--- Parsing Manifest ---")
-	_, err := manifest.Parse(manifestPath)
+	manifestData, err := manifest.Parse(manifestPath)
 	if err != nil {
 		fmt.Printf("Error parsing manifest: %v\n", err)
 		return
 	}
 
-	// TODO: Implement actual benchmark execution
-	fmt.Println("\n--- Benchmark Execution ---")
-	fmt.Println("TODO: Implement benchmark orchestration")
-	fmt.Println("- Load adapter configuration")
-	fmt.Println("- Start system monitoring")
-	fmt.Println("- Execute adapter workload")
-	fmt.Println("- Collect metrics")
-	fmt.Println("- Generate report")
+	adapterCfg, err := resolveAdapterConfig(manifestData)
+	if err != nil {
+		fmt.Printf("Error resolving adapter: %v\n", err)
+		return
+	}
 
-	fmt.Println("\n✅ Benchmark execution placeholder completed")
+	fmt.Println("\n--- Benchmark Execution ---")
+	fmt.Printf("Adapter: %s\n", adapterCfg.Name)
+
+	ctrl := controller.New(manifestData, adapterCfg)
+	ctx := context.Background()
+	result, err := ctrl.Run(ctx)
+	if err != nil {
+		fmt.Printf("Benchmark failed: %v\n", err)
+		return
+	}
+
+	fmt.Println("\n--- Metrics Summary ---")
+	for k, v := range result.Summary {
+		fmt.Printf("%s: %v\n", k, v)
+	}
+
+	fmt.Printf("\nCompleted in %s\n", result.Duration.Truncate(time.Millisecond))
+	fmt.Println("✅ Benchmark execution completed")
+	// TODO: Persist results to disk and generate reports.
+}
+
+func resolveAdapterConfig(m *manifest.BenchmarkManifest) (controller.AdapterConfig, error) {
+	path, ok := adapterPathForBackend(m.Backend)
+	if !ok {
+		return controller.AdapterConfig{}, fmt.Errorf("unsupported backend: %s", m.Backend)
+	}
+
+	absPath, err := controller.ResolveAdapterPath(path)
+	if err != nil {
+		return controller.AdapterConfig{}, err
+	}
+
+	opts := map[string]string{
+		"MODEL_PATH":       m.Model,
+		"BATCH_SIZE":       strconv.Itoa(m.BatchSize),
+		"PRECISION":        m.Precision,
+		"DURATION":         m.Duration.String(),
+		"DURATION_SECONDS": fmt.Sprintf("%d", int(m.Duration.Seconds())),
+		"BACKEND":          m.Backend,
+	}
+
+	for key, value := range m.Options {
+		// Normalize option keys to uppercase with underscores.
+		upperKey := strings.ToUpper(strings.ReplaceAll(key, "-", "_"))
+		opts["OPTION_"+upperKey] = value
+	}
+
+	return controller.AdapterConfig{
+		Name:       m.Backend,
+		Command:    absPath,
+		Args:       []string{},
+		Env:        opts,
+		WorkingDir: filepath.Dir(absPath),
+		Timeout:    m.Duration + (30 * time.Second),
+	}, nil
+}
+
+func adapterPathForBackend(backend string) (string, bool) {
+	switch strings.ToLower(backend) {
+	case "tensorrt", "trt":
+		return "adapters/trt-adapter/entrypoint.sh", true
+	case "onnx", "onnxruntime", "ort":
+		return "adapters/onnx-adapter/entrypoint.sh", true
+	case "vllm":
+		return "adapters/vllm-adapter/entrypoint.sh", true
+	default:
+		return "", false
+	}
 }
