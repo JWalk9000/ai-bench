@@ -49,3 +49,9 @@ jobs:
           context: adapters/vllm-adapter
           push: true
           tags: ghcr.io/${{ github.repository }}/vllm-adapter:${{ github.ref_name }},ghcr.io/${{ github.repository }}/vllm-adapter:latest
+      - name: Build and push CPU adapter
+        uses: docker/build-push-action@v5
+        with:
+          context: adapters/cpu-adapter
+          push: true
+          tags: ghcr.io/${{ github.repository }}/cpu-adapter:${{ github.ref_name }},ghcr.io/${{ github.repository }}/cpu-adapter:latest

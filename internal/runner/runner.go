@@ -117,6 +117,8 @@ func adapterPathForBackend(backend string) (string, bool) {
 		return "adapters/onnx-adapter/entrypoint.sh", true
 	case "vllm":
 		return "adapters/vllm-adapter/entrypoint.sh", true
+	case "cpu":
+		return "adapters/cpu-adapter/entrypoint.sh", true
 	default:
 		return "", false
 	}

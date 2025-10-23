@@ -4,6 +4,25 @@ A unified AI/ML benchmarking tool that provides consistent, hardware-level perfo
 
 ## Quick Start
 
+### For Any Hardware
+
+1. **Detect your system:**
+   ```bash
+   ./aibench detect
+   ```
+
+2. **Choose appropriate backend:**
+   - NVIDIA GPU: use `backend: tensorrt`
+   - AMD/Intel GPU: use `backend: onnx`
+   - CPU-only: use `backend: cpu`
+
+3. **Run a benchmark:**
+   ```bash
+   ./aibench run benchmarks/presets/llama2-7b-cpu.yaml
+   ```
+
+### Full Installation
+
 ```bash
 # Build the static binary
 ./scripts/build-static.sh
@@ -20,8 +39,9 @@ aibench run --manifest benchmarks/presets/llama2-7b.yaml
 
 ## Features
 
+- **Hardware Agnostic** – supports NVIDIA, AMD, Intel GPUs and CPU-only systems
 - **System-first design** – works at the system level without virtualenvs
-- **Plugin-based adapters** – supports TensorRT, ONNX, vLLM, and more
+- **Plugin-based adapters** – supports TensorRT, ONNX, vLLM, and CPU backends
 - **Single static binary** – one compiled Go binary handles everything
 - **Declarative manifests** – YAML-based benchmark definitions
 - **Ephemeral containers** – optional OCI image execution
@@ -32,6 +52,15 @@ aibench run --manifest benchmarks/presets/llama2-7b.yaml
 - `aibench detect` - Detects system hardware and frameworks
 - `aibench run <manifest>` - Executes a benchmark defined in YAML
 - `aibench --help` - Show help information
+
+## Supported Backends
+
+| Backend | Hardware | Description |
+|---------|----------|-------------|
+| `tensorrt` | NVIDIA GPU | TensorRT optimized inference |
+| `onnx` | GPU/CPU | ONNX Runtime inference |
+| `vllm` | GPU | vLLM optimized LLM serving |
+| `cpu` | CPU | CPU-only inference with ONNX |
 
 ## Manifest Format
 

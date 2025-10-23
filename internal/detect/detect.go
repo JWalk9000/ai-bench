@@ -10,8 +10,11 @@ import (
 func RunDetect() {
 	fmt.Println("=== AI-Bench System Detection ===")
 
-	// Check for NVIDIA GPU and nvidia-smi
-	detectNVIDIA()
+	// Check system information
+	detectSystem()
+
+	// Check for GPUs (NVIDIA, AMD, Intel)
+	detectGPUs()
 
 	// Check for container runtime
 	detectContainerRuntime()
@@ -20,9 +23,53 @@ func RunDetect() {
 	detectFrameworks()
 }
 
-func detectNVIDIA() {
+func detectSystem() {
+	fmt.Println("\n--- System Information ---")
+
+	// OS information
+	cmd := exec.Command("uname", "-a")
+	output, err := cmd.Output()
+	if err == nil {
+		fmt.Printf("OS: %s", strings.TrimSpace(string(output)))
+	}
+
+	// CPU information
+	cmd = exec.Command("lscpu")
+	output, err = cmd.Output()
+	if err == nil {
+		lines := strings.Split(string(output), "\n")
+		for _, line := range lines {
+			if strings.Contains(line, "Model name") || strings.Contains(line, "Architecture") || strings.Contains(line, "CPU(s)") {
+				fmt.Println(line)
+			}
+		}
+	}
+
+	// Memory information
+	cmd = exec.Command("free", "-h")
+	output, err = cmd.Output()
+	if err == nil {
+		lines := strings.Split(string(output), "\n")
+		if len(lines) > 1 {
+			fmt.Printf("Memory: %s\n", strings.TrimSpace(lines[1]))
+		}
+	}
+}
+
+func detectGPUs() {
 	fmt.Println("\n--- GPU Detection ---")
 
+	// Check NVIDIA
+	detectNVIDIA()
+
+	// Check AMD
+	detectAMD()
+
+	// Check Intel
+	detectIntel()
+}
+
+func detectNVIDIA() {
 	// Check if nvidia-smi is available
 	cmd := exec.Command("nvidia-smi", "--version")
 	output, err := cmd.Output()
@@ -39,6 +86,46 @@ func detectNVIDIA() {
 	output, err = cmd.Output()
 	if err == nil && len(output) > 0 {
 		fmt.Printf("\nGPU Info:\n%s", string(output))
+	}
+}
+
+func detectAMD() {
+	// Check if rocm-smi is available
+	cmd := exec.Command("rocm-smi", "--version")
+	output, err := cmd.Output()
+	if err != nil {
+		fmt.Println("AMD GPU: Not detected (rocm-smi not found)")
+		return
+	}
+
+	fmt.Println("AMD GPU: Detected")
+	fmt.Printf("rocm-smi version: %s", strings.TrimSpace(string(output)))
+
+	// Get GPU information
+	cmd = exec.Command("rocm-smi", "--showproductname", "--showdriverversion")
+	output, err = cmd.Output()
+	if err == nil && len(output) > 0 {
+		fmt.Printf("\nGPU Info:\n%s", string(output))
+	}
+}
+
+func detectIntel() {
+	// Check if vainfo is available (VA-API for Intel GPUs)
+	cmd := exec.Command("vainfo")
+	output, err := cmd.Output()
+	if err != nil {
+		fmt.Println("Intel GPU: Not detected (vainfo not found or no VA-API support)")
+		return
+	}
+
+	fmt.Println("Intel GPU: Detected (VA-API supported)")
+	// Parse vainfo output for basic info
+	lines := strings.Split(string(output), "\n")
+	for _, line := range lines {
+		if strings.Contains(line, "Driver version") || strings.Contains(line, "VAProfile") {
+			fmt.Println(line)
+			break // Just show first relevant line
+		}
 	}
 }
 
