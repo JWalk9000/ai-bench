@@ -1,96 +1,104 @@
 package tests
 
 import (
+	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"testing"
 )
 
-// TestAibenchDetectSmokeTest tests that aibench detect runs and returns with exit code 0
 func TestAibenchDetectSmokeTest(t *testing.T) {
-	// Build the binary first
-	buildCmd := exec.Command("go", "build", "-o", "aibench-test", "./cmd/aibench")
-	buildCmd.Dir = filepath.Join("..")
-	err := buildCmd.Run()
-	if err != nil {
-		t.Fatalf("Failed to build aibench binary: %v", err)
-	}
-	defer func() {
-		// Clean up the test binary
-		exec.Command("rm", "-f", "../aibench-test").Run()
-	}()
+	binary := buildAibenchBinary(t)
 
-	// Run aibench detect
-	detectCmd := exec.Command("./aibench-test", "detect")
-	detectCmd.Dir = filepath.Join("..")
-	output, err := detectCmd.CombinedOutput()
+	cmd := exec.Command(binary, "detect")
+	output, err := cmd.CombinedOutput()
 
 	if err != nil {
 		t.Logf("aibench detect output:\n%s", string(output))
 		t.Fatalf("aibench detect failed with error: %v", err)
 	}
 
-	// Check that output contains expected detection sections
 	outputStr := string(output)
-	if !contains(outputStr, "AI-Bench System Detection") {
+	if !strings.Contains(outputStr, "AI-Bench System Detection") {
 		t.Errorf("Expected output to contain 'AI-Bench System Detection', got: %s", outputStr)
 	}
 
-	if !contains(outputStr, "GPU Detection") {
+	if !strings.Contains(outputStr, "GPU Detection") {
 		t.Errorf("Expected output to contain 'GPU Detection', got: %s", outputStr)
 	}
 
-	if !contains(outputStr, "Container Runtime Detection") {
+	if !strings.Contains(outputStr, "Container Runtime Detection") {
 		t.Errorf("Expected output to contain 'Container Runtime Detection', got: %s", outputStr)
 	}
 }
 
-// TestAibenchVersionFlag tests that aibench --help works
 func TestAibenchHelp(t *testing.T) {
-	// Build the binary first
-	buildCmd := exec.Command("go", "build", "-o", "aibench-test", "./cmd/aibench")
-	buildCmd.Dir = filepath.Join("..")
-	err := buildCmd.Run()
-	if err != nil {
-		t.Fatalf("Failed to build aibench binary: %v", err)
-	}
-	defer func() {
-		// Clean up the test binary
-		exec.Command("rm", "-f", "../aibench-test").Run()
-	}()
+	binary := buildAibenchBinary(t)
 
-	// Run aibench --help
-	helpCmd := exec.Command("./aibench-test", "--help")
-	helpCmd.Dir = filepath.Join("..")
-	output, err := helpCmd.CombinedOutput()
+	cmd := exec.Command(binary, "--help")
+	output, err := cmd.CombinedOutput()
 
 	if err != nil {
 		t.Logf("aibench --help output:\n%s", string(output))
 		t.Fatalf("aibench --help failed with error: %v", err)
 	}
 
-	// Check that help output contains expected content
 	outputStr := string(output)
-	if !contains(outputStr, "aibench") {
+	if !strings.Contains(outputStr, "aibench") {
 		t.Errorf("Expected help output to contain 'aibench', got: %s", outputStr)
 	}
 
-	if !contains(outputStr, "detect") {
+	if !strings.Contains(outputStr, "detect") {
 		t.Errorf("Expected help output to contain 'detect' command, got: %s", outputStr)
 	}
 }
 
-// contains is a helper function to check if a string contains a substring
-func contains(str, substr string) bool {
-	return len(str) >= len(substr) && (str == substr || len(substr) == 0 ||
-		(len(str) > len(substr) && findSubstring(str, substr)))
+func TestAibenchRunManifest(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("adapter shell scripts require POSIX shell")
+	}
+
+	binary := buildAibenchBinary(t)
+	manifestDir := t.TempDir()
+	manifestPath := filepath.Join(manifestDir, "test-manifest.yaml")
+	manifestContent := "name: integration-test\nbackend: tensorrt\nmodel: placeholder\nprecision: fp16\nbatch_size: 1\nduration: 2s\nmetrics:\n  - tokens_per_second\n  - latency_ms\noptions:\n  cuda_visible_devices: '0'\n"
+
+	if err := os.WriteFile(manifestPath, []byte(manifestContent), 0o644); err != nil {
+		t.Fatalf("failed to write manifest: %v", err)
+	}
+
+	cmd := exec.Command(binary, "run", "--manifest", manifestPath)
+	cmd.Dir = filepath.Join("..")
+	output, err := cmd.CombinedOutput()
+
+	if err != nil {
+		t.Logf("aibench run output:\n%s", string(output))
+		t.Fatalf("aibench run failed: %v", err)
+	}
+
+	outputStr := string(output)
+	if !strings.Contains(outputStr, "Benchmark execution completed") {
+		t.Errorf("expected successful completion message, got: %s", outputStr)
+	}
 }
 
-func findSubstring(str, substr string) bool {
-	for i := 0; i <= len(str)-len(substr); i++ {
-		if str[i:i+len(substr)] == substr {
-			return true
-		}
+func buildAibenchBinary(t *testing.T) string {
+	buildDir := filepath.Join("..")
+	binaryDir := t.TempDir()
+	binaryName := "aibench-test"
+	if runtime.GOOS == "windows" {
+		binaryName += ".exe"
 	}
-	return false
+	binaryPath := filepath.Join(binaryDir, binaryName)
+
+	cmd := exec.Command("go", "build", "-o", binaryPath, "./cmd/aibench")
+	cmd.Dir = buildDir
+	output, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("failed to build aibench binary: %v\noutput: %s", err, string(output))
+	}
+
+	return binaryPath
 }

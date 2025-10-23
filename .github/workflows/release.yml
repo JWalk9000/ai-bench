@@ -18,3 +18,34 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist/*
+  adapters:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Log in to Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push TRT adapter
+        uses: docker/build-push-action@v5
+        with:
+          context: adapters/trt-adapter
+          push: true
+          tags: ghcr.io/${{ github.repository }}/trt-adapter:${{ github.ref_name }},ghcr.io/${{ github.repository }}/trt-adapter:latest
+      - name: Build and push ONNX adapter
+        uses: docker/build-push-action@v5
+        with:
+          context: adapters/onnx-adapter
+          push: true
+          tags: ghcr.io/${{ github.repository }}/onnx-adapter:${{ github.ref_name }},ghcr.io/${{ github.repository }}/onnx-adapter:latest
+      - name: Build and push vLLM adapter
+        uses: docker/build-push-action@v5
+        with:
+          context: adapters/vllm-adapter
+          push: true
+          tags: ghcr.io/${{ github.repository }}/vllm-adapter:${{ github.ref_name }},ghcr.io/${{ github.repository }}/vllm-adapter:latest

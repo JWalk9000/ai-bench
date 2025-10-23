@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"testing"
 	"time"
 
@@ -87,5 +88,58 @@ func TestControllerTimeout(t *testing.T) {
 	ctrl := New(manifestData, cfg)
 	if _, err := ctrl.Run(context.Background()); err == nil {
 		t.Fatalf("expected timeout error")
+	}
+}
+
+func TestControllerRunWithTensorRTAdapter(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("adapter shell script incompatible with Windows path execution")
+	}
+
+	scriptPath := filepath.Join("..", "..", "adapters", "trt-adapter", "entrypoint.sh")
+	absScriptPath, err := filepath.Abs(scriptPath)
+	if err != nil {
+		t.Fatalf("failed to resolve adapter path: %v", err)
+	}
+	if _, err := os.Stat(absScriptPath); err != nil {
+		t.Fatalf("expected adapter entrypoint exists: %v", err)
+	}
+
+	manifestData := &manifest.BenchmarkManifest{
+		Name:      "adapter-test",
+		Backend:   "tensorrt",
+		Model:     "test-model",
+		Precision: "fp16",
+		BatchSize: 1,
+		Duration:  2 * time.Second,
+		Metrics:   []string{"tokens_per_second", "latency_ms"},
+		Options:   map[string]string{"cuda_visible_devices": "0"},
+	}
+
+	cfg := AdapterConfig{
+		Name:    "tensorrt",
+		Command: absScriptPath,
+		Timeout: 5 * time.Second,
+		Env: map[string]string{
+			"MODEL_PATH":       manifestData.Model,
+			"BATCH_SIZE":       strconv.Itoa(manifestData.BatchSize),
+			"PRECISION":        manifestData.Precision,
+			"DURATION":         manifestData.Duration.String(),
+			"DURATION_SECONDS": strconv.Itoa(int(manifestData.Duration.Seconds())),
+		},
+	}
+
+	ctrl := New(manifestData, cfg)
+	result, err := ctrl.Run(context.Background())
+	if err != nil {
+		t.Fatalf("controller run with adapter failed: %v", err)
+	}
+
+	if len(result.Samples) == 0 {
+		t.Fatalf("expected samples collected from adapter")
+	}
+
+	if val, ok := result.Summary["notes"].(string); !ok || val == "" {
+		t.Fatalf("expected notes summary value, got: %#v", result.Summary["notes"])
 	}
 }

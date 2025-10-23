@@ -66,8 +66,27 @@ func detectContainerRuntime() {
 
 func detectFrameworks() {
 	fmt.Println("\n--- AI Framework Detection ---")
-	fmt.Println("TensorRT: TODO - implement detection")
-	fmt.Println("ONNX Runtime: TODO - implement detection")
-	fmt.Println("PyTorch: TODO - implement detection")
-	fmt.Println("vLLM: TODO - implement detection")
+
+	// Check TensorRT
+	detectPythonPackage("TensorRT", "tensorrt")
+
+	// Check ONNX Runtime
+	detectPythonPackage("ONNX Runtime", "onnxruntime")
+
+	// Check PyTorch
+	detectPythonPackage("PyTorch", "torch")
+
+	// Check vLLM
+	detectPythonPackage("vLLM", "vllm")
+}
+
+func detectPythonPackage(name, packageName string) {
+	cmd := exec.Command("python3", "-c", fmt.Sprintf("import %s; print(%s.__version__)", packageName, packageName))
+	output, err := cmd.Output()
+	if err != nil {
+		fmt.Printf("%s: Not found\n", name)
+		return
+	}
+	version := strings.TrimSpace(string(output))
+	fmt.Printf("%s: %s\n", name, version)
 }
