@@ -18,6 +18,13 @@ var (
 	forceContainer bool
 )
 
+// RunBenchmark executes a benchmark from a manifest file path
+func RunBenchmark(manifestFile string) {
+	manifestPath = manifestFile
+	forceContainer = false // Default to not force container
+	runBenchmark(nil, nil)
+}
+
 // Cmd returns the run command
 func Cmd() *cobra.Command {
 	cmd := &cobra.Command{

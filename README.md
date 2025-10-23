@@ -4,6 +4,19 @@ A unified AI/ML benchmarking tool that provides consistent, hardware-level perfo
 
 ## Quick Start
 
+### 🚀 One-Command Interactive Mode (Recommended)
+
+For the easiest experience, just run:
+```bash
+./aibench interactive
+```
+
+This will:
+1. Automatically detect your hardware
+2. Show available benchmarks for your system
+3. Let you choose interactively
+4. Run the benchmark and show results
+
 ### For Any Hardware
 
 1. **Detect your system:**
@@ -50,6 +63,7 @@ aibench run --manifest benchmarks/presets/llama2-7b.yaml
 ## Commands
 
 - `aibench detect` - Detects system hardware and frameworks
+- `aibench interactive` - **NEW!** Interactive benchmarking mode
 - `aibench run <manifest>` - Executes a benchmark defined in YAML
 - `aibench --help` - Show help information
 
