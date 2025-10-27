@@ -123,6 +123,10 @@ func resolveAdapterConfig(m *manifest.BenchmarkManifest) (controller.AdapterConf
 			// Use all GPUs if NVIDIA toolkit is present; harmless otherwise.
 			args = append(args, "--gpus", "all")
 		}
+		// Ollama typically runs on host network; allow container to reach host's localhost
+		if strings.EqualFold(m.Backend, "ollama") {
+			args = append(args, "--network", "host")
+		}
 		for k, v := range opts {
 			args = append(args, "-e", fmt.Sprintf("%s=%s", k, v))
 		}

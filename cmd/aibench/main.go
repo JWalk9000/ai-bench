@@ -139,8 +139,9 @@ func runInteractive() {
 	fmt.Println("\n🎯 Choose a benchmark:")
 	fmt.Println("1. Quick GPU test (ONNX Runtime, CUDA if available)")
 	fmt.Println("2. Quick CPU test (ONNX Runtime, CPU)")
-	fmt.Println("3. Advanced: Choose from manifests")
-	choice := getUserChoice(3)
+	fmt.Println("3. Quick Ollama test (local Ollama HTTP)")
+	fmt.Println("4. Advanced: Choose from manifests")
+	choice := getUserChoice(4)
 	if choice == 0 {
 		fmt.Println("👋 Goodbye!")
 		return
@@ -154,6 +155,9 @@ func runInteractive() {
 		runQuickONNX(true)
 		return
 	case 3:
+		runQuickOllama()
+		return
+	case 4:
 		// Find available manifests
 		fmt.Println("\n📋 Finding available benchmarks...")
 		manifests, err := findAvailableManifests()
@@ -190,6 +194,51 @@ func runQuickONNX(cpuOnly bool) {
 	// Use model: auto so the adapter knows to download a default model
 	content := fmt.Sprintf("name: quick-onnx-%s\nbackend: onnx\nmodel: auto\nprecision: fp32\nbatch_size: 1\nduration: 30s\nmetrics:\n  - latency_ms\n  - inferences_per_second\noptions:\n  container: \"true\"\n  ort_provider: %s\n", provider, provider)
 	tmp, err := os.CreateTemp("", "aibench-quick-onnx-*.yaml")
+	if err != nil {
+		fmt.Printf("❌ Error creating temp manifest: %v\n", err)
+		return
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.WriteString(content); err != nil {
+		fmt.Printf("❌ Error writing temp manifest: %v\n", err)
+		return
+	}
+	tmp.Close()
+
+	runner.RunBenchmark(tmp.Name())
+}
+
+func runQuickOllama() {
+	reader := bufio.NewReader(os.Stdin)
+
+	// Prompt for model name
+	fmt.Print("Enter Ollama model (default: llama3:latest): ")
+	model, _ := reader.ReadString('\n')
+	model = strings.TrimSpace(model)
+	if model == "" {
+		model = "llama3:latest"
+	}
+
+	// Prompt for prompt text
+	fmt.Print("Enter prompt (default: The quick brown fox jumps over the lazy dog.): ")
+	promptText, _ := reader.ReadString('\n')
+	promptText = strings.TrimSpace(promptText)
+	if promptText == "" {
+		promptText = "The quick brown fox jumps over the lazy dog."
+	}
+
+	// Prompt for num_predict
+	fmt.Print("Enter num_predict tokens (default: 64): ")
+	numPredStr, _ := reader.ReadString('\n')
+	numPredStr = strings.TrimSpace(numPredStr)
+	if numPredStr == "" {
+		numPredStr = "64"
+	}
+
+	// Create a temporary manifest for a 30s Ollama quick test (local by default)
+	content := fmt.Sprintf("name: quick-ollama\nbackend: ollama\nmodel: %s\nprecision: fp16\nbatch_size: 1\nduration: 30s\nmetrics:\n  - tokens_per_second\n  - latency_ms\n  - tokens_generated\noptions:\n  ollama_url: http://localhost:11434\n  prompt: %q\n  num_predict: \"%s\"\n", model, promptText, numPredStr)
+
+	tmp, err := os.CreateTemp("", "aibench-quick-ollama-*.yaml")
 	if err != nil {
 		fmt.Printf("❌ Error creating temp manifest: %v\n", err)
 		return
