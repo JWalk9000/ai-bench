@@ -8,7 +8,8 @@ import tempfile
 import numpy as np
 import onnxruntime as ort
 
-MODEL_URL = os.environ.get("MODEL_URL", "https://github.com/onnx/models/raw/main/vision/classification/squeezenet/model/squeezenet1.1-7.onnx")
+# Allow override via either MODEL_URL or OPTION_MODEL_URL (from manifest options)
+MODEL_URL = os.environ.get("MODEL_URL") or os.environ.get("OPTION_MODEL_URL") or "https://github.com/onnx/models/raw/main/vision/classification/squeezenet/model/squeezenet1.1-7.onnx"
 MODEL_PATH = os.environ.get("MODEL_PATH", "")
 BATCH_SIZE = int(os.environ.get("BATCH_SIZE", "1"))
 DURATION_SECONDS = int(os.environ.get("DURATION_SECONDS", "60"))
@@ -20,8 +21,8 @@ print("=== ONNX Runtime Adapter Starting (real workload) ===", file=sys.stderr)
 print(f"Batch Size: {BATCH_SIZE}", file=sys.stderr)
 print(f"Duration: {DURATION_SECONDS}s", file=sys.stderr)
 
-# Resolve model path: use provided, else download
-if not MODEL_PATH:
+# Resolve model path: use provided file, else download when MODEL_PATH is empty or 'auto'
+if (not MODEL_PATH) or (MODEL_PATH.lower() == "auto"):
     try:
         fd, tmp = tempfile.mkstemp(prefix="aibench-model-", suffix=".onnx")
         os.close(fd)

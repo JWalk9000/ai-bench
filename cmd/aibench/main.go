@@ -187,7 +187,8 @@ func runQuickONNX(cpuOnly bool) {
 		provider = "cuda"
 	}
 	// Use options.container to force container execution for consistent deps
-	content := fmt.Sprintf("name: quick-onnx-%s\nbackend: onnx\nmodel: \nprecision: fp32\nbatch_size: 1\nduration: 30s\nmetrics:\n  - latency_ms\n  - inferences_per_second\noptions:\n  container: \"true\"\n  ort_provider: %s\n", provider, provider)
+	// Use model: auto so the adapter knows to download a default model
+	content := fmt.Sprintf("name: quick-onnx-%s\nbackend: onnx\nmodel: auto\nprecision: fp32\nbatch_size: 1\nduration: 30s\nmetrics:\n  - latency_ms\n  - inferences_per_second\noptions:\n  container: \"true\"\n  ort_provider: %s\n", provider, provider)
 	tmp, err := os.CreateTemp("", "aibench-quick-onnx-*.yaml")
 	if err != nil {
 		fmt.Printf("❌ Error creating temp manifest: %v\n", err)
