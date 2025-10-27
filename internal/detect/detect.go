@@ -136,7 +136,7 @@ func detectContainerRuntime() {
 	cmd := exec.Command("docker", "--version")
 	output, err := cmd.Output()
 	if err == nil {
-		fmt.Printf("Docker: %s", strings.TrimSpace(string(output)))
+		fmt.Printf("Docker: %s\n", strings.TrimSpace(string(output)))
 	} else {
 		fmt.Println("Docker: Not found")
 	}
@@ -145,7 +145,7 @@ func detectContainerRuntime() {
 	cmd = exec.Command("podman", "--version")
 	output, err = cmd.Output()
 	if err == nil {
-		fmt.Printf("Podman: %s", strings.TrimSpace(string(output)))
+		fmt.Printf("Podman: %s\n", strings.TrimSpace(string(output)))
 	} else {
 		fmt.Println("Podman: Not found")
 	}

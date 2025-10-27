@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/your-org/aibench/internal/manifest"
@@ -116,6 +117,16 @@ func (c *Controller) Run(ctx context.Context) (*BenchmarkResult, error) {
 		return nil, fmt.Errorf("start adapter: %w", err)
 	}
 
+	// Start optional GPU system monitor in background
+	sysCh := make(chan MetricSample, 256)
+	monitorCancel := startGPUMonitor(runCtx, func(ms MetricSample) {
+		select {
+		case sysCh <- ms:
+		default:
+			// drop if buffer full
+		}
+	})
+
 	samples, summary, parseErr := c.consumeMetrics(stdout)
 	if parseErr != nil {
 		_ = cmd.Process.Kill()
@@ -127,12 +138,26 @@ func (c *Controller) Run(ctx context.Context) (*BenchmarkResult, error) {
 	<-stderrDone
 	completed := time.Now()
 
+	// Stop monitor
+	if monitorCancel != nil {
+		monitorCancel()
+	}
+	// Drain any remaining system samples
+	close(sysCh)
+	sysSamples := make([]MetricSample, 0)
+	for s := range sysCh {
+		sysSamples = append(sysSamples, s)
+	}
+
 	if waitErr != nil {
 		if runCtx.Err() == context.DeadlineExceeded {
 			return nil, fmt.Errorf("adapter timed out after %s", timeout)
 		}
 		return nil, fmt.Errorf("adapter execution failed: %w; stderr: %s", waitErr, stderrBuf.String())
 	}
+
+	// Append system samples at the end
+	samples = append(samples, sysSamples...)
 
 	result := &BenchmarkResult{
 		Manifest:    c.manifest,
@@ -145,6 +170,53 @@ func (c *Controller) Run(ctx context.Context) (*BenchmarkResult, error) {
 	}
 
 	return result, nil
+}
+
+// startGPUMonitor samples GPU utilization/power once per second and feeds samples via callback.
+// Returns a cancel function. No-op if nvidia-smi not found.
+func startGPUMonitor(ctx context.Context, onSample func(MetricSample)) func() {
+	if _, err := exec.LookPath("nvidia-smi"); err != nil {
+		return nil
+	}
+	childCtx, cancel := context.WithCancel(ctx)
+	go func() {
+		ticker := time.NewTicker(1 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-childCtx.Done():
+				return
+			case <-ticker.C:
+				// Query GPU util and power (no units)
+				out, err := exec.Command("nvidia-smi", "--query-gpu=utilization.gpu,power.draw", "--format=csv,noheader,nounits").Output()
+				if err != nil || len(out) == 0 {
+					continue
+				}
+				lines := strings.Split(strings.TrimSpace(string(out)), "\n")
+				var utilSum, powerSum float64
+				var count float64
+				for _, line := range lines {
+					parts := strings.Split(line, ",")
+					if len(parts) < 2 {
+						continue
+					}
+					var util, power float64
+					fmt.Sscanf(strings.TrimSpace(parts[0]), "%f", &util)
+					fmt.Sscanf(strings.TrimSpace(parts[1]), "%f", &power)
+					utilSum += util
+					powerSum += power
+					count++
+				}
+				if count == 0 {
+					continue
+				}
+				ts := time.Now()
+				onSample(MetricSample{Timestamp: ts, Metric: "gpu_util_percent_system", Value: utilSum / count, Context: map[string]interface{}{"source": "nvidia-smi"}})
+				onSample(MetricSample{Timestamp: ts, Metric: "power_watts_system", Value: powerSum / count, Context: map[string]interface{}{"source": "nvidia-smi"}})
+			}
+		}
+	}()
+	return cancel
 }
 
 func (c *Controller) consumeMetrics(reader io.Reader) ([]MetricSample, map[string]interface{}, error) {
