@@ -8,14 +8,17 @@ A unified AI/ML benchmarking tool that provides consistent, hardware-level perfo
 
 For the easiest experience, just run:
 ```bash
-./aibench interactive
+./aibench interactive --install-deps -y
 ```
 
 This will:
 1. Automatically detect your hardware
 2. Show available benchmarks for your system
 3. Let you choose interactively
-4. Run the benchmark and show results
+4. Optionally installs required dependencies (Docker, NVIDIA toolkit) and pulls adapter images
+5. Run the benchmark and show results
+
+Tip: omit `--install-deps -y` if you prefer to manage dependencies yourself.
 
 ### For Any Hardware
 
@@ -63,9 +66,33 @@ aibench run --manifest benchmarks/presets/llama2-7b.yaml
 ## Commands
 
 - `aibench detect` - Detects system hardware and frameworks
-- `aibench interactive` - **NEW!** Interactive benchmarking mode
+- `aibench interactive` - **NEW!** Interactive benchmarking mode (supports `--install-deps`, `-y`)
+- `aibench setup` - Install/prepare dependencies (Docker, NVIDIA Container Toolkit) and pull adapter images
 - `aibench run <manifest>` - Executes a benchmark defined in YAML
 - `aibench --help` - Show help information
+
+## Setup / Dependencies
+
+AI-Bench prefers a container runtime for adapters (Docker or Podman).
+
+Quick setup (best-effort, requires network and sudo):
+
+```bash
+# Install dependencies and prepare adapters (non-interactive)
+./aibench setup -y
+
+# Or do it inline with interactive mode
+./aibench interactive --install-deps -y
+```
+
+What this does:
+- Installs Docker if missing using the official convenience script
+- If NVIDIA GPU is detected, attempts to install and configure NVIDIA Container Toolkit (Debian/Ubuntu)
+- Pulls adapter images from GHCR (override registry with AIBENCH_ADAPTER_REGISTRY)
+
+Notes:
+- On non-Debian systems, the NVIDIA toolkit step prints guidance instead of installing
+- You can use Podman instead of Docker (no install step performed by AI-Bench)
 
 ## Supported Backends
 

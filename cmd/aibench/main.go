@@ -14,6 +14,7 @@ import (
 	"github.com/your-org/aibench/internal/manifest"
 	"github.com/your-org/aibench/internal/report"
 	"github.com/your-org/aibench/internal/runner"
+	"github.com/your-org/aibench/internal/setup"
 )
 
 var rootCmd = &cobra.Command{
@@ -41,6 +42,10 @@ var interactiveCmd = &cobra.Command{
 	Short: "Interactive benchmarking mode",
 	Long:  "Starts an interactive session to choose and run benchmarks based on your hardware",
 	Run: func(cmd *cobra.Command, args []string) {
+		// Optionally install dependencies before interactive flow.
+		if installDepsFlag {
+			_ = setup.InstallDeps(setup.Options{AssumeYes: assumeYesFlag})
+		}
 		runInteractive()
 	},
 }
@@ -72,6 +77,21 @@ var cleanCmd = &cobra.Command{
 	},
 }
 
+// setupCmd installs required dependencies based on detected hardware
+var setupCmd = &cobra.Command{
+	Use:   "setup",
+	Short: "Install or prepare system dependencies",
+	Long:  "Installs container runtime (Docker) if missing, configures NVIDIA Container Toolkit if applicable, and pulls adapter images.",
+	Run: func(cmd *cobra.Command, args []string) {
+		fmt.Println("🔧 AI-Bench setup: installing dependencies and preparing adapters...")
+		if err := setup.InstallDeps(setup.Options{AssumeYes: assumeYesFlag}); err != nil {
+			fmt.Printf("❌ Setup encountered an issue: %v\n", err)
+			os.Exit(1)
+		}
+		fmt.Println("✅ Setup complete")
+	},
+}
+
 var (
 	reportInput  string
 	reportOutput string
@@ -80,6 +100,11 @@ var (
 
 func init() {
 	rootCmd.AddCommand(detectCmd)
+	// Flags for interactive & setup flows
+	interactiveCmd.Flags().BoolVar(&installDepsFlag, "install-deps", false, "Install dependencies before running interactive mode")
+	interactiveCmd.Flags().BoolVarP(&assumeYesFlag, "yes", "y", false, "Assume 'yes' for all prompts during dependency installation")
+	setupCmd.Flags().BoolVarP(&assumeYesFlag, "yes", "y", false, "Assume 'yes' for all prompts during dependency installation")
+
 	rootCmd.AddCommand(interactiveCmd)
 	rootCmd.AddCommand(listCmd)
 	reportCmd.Flags().StringVarP(&reportInput, "input", "i", "", "Input JSON result file")
@@ -88,6 +113,7 @@ func init() {
 	reportCmd.MarkFlagRequired("input")
 	reportCmd.MarkFlagRequired("output")
 	rootCmd.AddCommand(reportCmd)
+	rootCmd.AddCommand(setupCmd)
 	rootCmd.AddCommand(cleanCmd)
 	rootCmd.AddCommand(runner.Cmd())
 }
@@ -352,6 +378,12 @@ func runClean() {
 
 	fmt.Println("🎉 Cleanup complete!")
 }
+
+// Global flags used by multiple commands
+var (
+	installDepsFlag bool
+	assumeYesFlag   bool
+)
 
 func main() {
 	if err := rootCmd.Execute(); err != nil {
