@@ -10,8 +10,13 @@ RUN pip3 install --no-cache-dir \
     numpy \
     onnx
 
+# App code
+WORKDIR /app
+COPY entrypoint.py /app/entrypoint.py
+
 # Copy entrypoint script
+# Still copy shell entrypoint (unused now) for backward-compat, but use Python by default
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
 
-ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+ENTRYPOINT ["python3", "/app/entrypoint.py"]

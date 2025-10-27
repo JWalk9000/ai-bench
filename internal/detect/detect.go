@@ -154,8 +154,8 @@ func detectContainerRuntime() {
 func detectFrameworks() {
 	fmt.Println("\n--- AI Framework Detection ---")
 
-	// Check TensorRT
-	detectPythonPackage("TensorRT", "tensorrt")
+	// Check TensorRT (Python package or trtexec binary)
+	detectTensorRT()
 
 	// Check ONNX Runtime
 	detectPythonPackage("ONNX Runtime", "onnxruntime")
@@ -176,4 +176,36 @@ func detectPythonPackage(name, packageName string) {
 	}
 	version := strings.TrimSpace(string(output))
 	fmt.Printf("%s: %s\n", name, version)
+}
+
+// detectTensorRT tries Python import first, then falls back to checking the trtexec binary.
+func detectTensorRT() {
+	// Try Python package detection first
+	cmd := exec.Command("python3", "-c", "import tensorrt as tr; print(getattr(tr, '__version__', 'installed'))")
+	if output, err := cmd.Output(); err == nil {
+		version := strings.TrimSpace(string(output))
+		if version == "" {
+			version = "installed"
+		}
+		fmt.Printf("TensorRT: %s\n", version)
+		return
+	}
+
+	// Fallback: check for trtexec binary
+	if _, err := exec.LookPath("trtexec"); err == nil {
+		// Attempt to get version (supported on TRT 8+); tolerate failures
+		verOut, verErr := exec.Command("trtexec", "--version").Output()
+		if verErr == nil {
+			v := strings.TrimSpace(string(verOut))
+			if v == "" {
+				v = "trtexec present"
+			}
+			fmt.Printf("TensorRT: %s\n", v)
+			return
+		}
+		fmt.Println("TensorRT: trtexec present")
+		return
+	}
+
+	fmt.Println("TensorRT: Not found")
 }

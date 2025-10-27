@@ -1,0 +1,19 @@
+# Binaries
+aibench
+cmd/aibench/aibench
+
+# Build artifacts
+dist/
+bin/
+*.out
+
+# OS/editor cruft
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+
+# Notebooks
+.ipynb_checkpoints/

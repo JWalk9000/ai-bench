@@ -22,6 +22,8 @@ func InstallDeps(opts Options) error {
     if opts.RegistryBase == "" {
         opts.RegistryBase = defaultRegistryBase()
     }
+    // Docker image references must be lowercase. Normalize here to avoid runtime errors.
+    opts.RegistryBase = strings.ToLower(opts.RegistryBase)
 
     // Ensure a container runtime is available unless user requested images only.
     if !opts.PullImagesOnly {
@@ -45,10 +47,11 @@ func InstallDeps(opts Options) error {
 
 func defaultRegistryBase() string {
     if v := os.Getenv("AIBENCH_ADAPTER_REGISTRY"); v != "" {
-        return v
+        // Normalize to lowercase to satisfy Docker image reference requirements
+        return strings.ToLower(v)
     }
     // Default to the current repo hosting on GHCR.
-    return "ghcr.io/JWalk9000/ai-bench"
+    return "ghcr.io/jwalk9000/ai-bench"
 }
 
 func commandExists(name string) bool {

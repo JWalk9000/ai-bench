@@ -42,9 +42,18 @@ var interactiveCmd = &cobra.Command{
 	Short: "Interactive benchmarking mode",
 	Long:  "Starts an interactive session to choose and run benchmarks based on your hardware",
 	Run: func(cmd *cobra.Command, args []string) {
-		// Optionally install dependencies before interactive flow.
-		if installDepsFlag {
-			_ = setup.InstallDeps(setup.Options{AssumeYes: assumeYesFlag})
+		// Always offer to install dependencies to be truly turn-key.
+		if !assumeYesFlag {
+			// Prompt user for setup (y/N)
+			fmt.Print("\nWould you like AI-Bench to install required dependencies now? [y/N]: ")
+			var resp string
+			fmt.Scanln(&resp)
+			resp = strings.ToLower(strings.TrimSpace(resp))
+			if resp == "y" || resp == "yes" {
+				_ = setup.InstallDeps(setup.Options{AssumeYes: true})
+			}
+		} else {
+			_ = setup.InstallDeps(setup.Options{AssumeYes: true})
 		}
 		runInteractive()
 	},
@@ -126,38 +135,72 @@ func runInteractive() {
 	fmt.Println("\n🔍 Detecting your system...")
 	detect.RunDetect()
 
-	// Step 2: Find available manifests
-	fmt.Println("\n📋 Finding available benchmarks...")
-	manifests, err := findAvailableManifests()
-	if err != nil {
-		fmt.Printf("❌ Error finding manifests: %v\n", err)
-		return
-	}
-
-	if len(manifests) == 0 {
-		fmt.Println("❌ No benchmark manifests found in benchmarks/presets/")
-		return
-	}
-
-	// Step 3: Display options
-	fmt.Println("\n🎯 Available Benchmarks:")
-	for i, m := range manifests {
-		fmt.Printf("%d. %s (%s backend)\n", i+1, m.Name, m.Backend)
-		fmt.Printf("   Model: %s, Precision: %s, Batch Size: %d\n", m.Model, m.Precision, m.BatchSize)
-	}
-
-	// Step 4: Get user choice
-	choice := getUserChoice(len(manifests))
+	// Step 2: Offer simple quick tests first, then advanced
+	fmt.Println("\n🎯 Choose a benchmark:")
+	fmt.Println("1. Quick GPU test (ONNX Runtime, CUDA if available)")
+	fmt.Println("2. Quick CPU test (ONNX Runtime, CPU)")
+	fmt.Println("3. Advanced: Choose from manifests")
+	choice := getUserChoice(3)
 	if choice == 0 {
 		fmt.Println("👋 Goodbye!")
 		return
 	}
 
-	selectedManifest := manifests[choice-1]
-	fmt.Printf("\n🚀 Running benchmark: %s\n", selectedManifest.Name)
+	switch choice {
+	case 1:
+		runQuickONNX(false)
+		return
+	case 2:
+		runQuickONNX(true)
+		return
+	case 3:
+		// Find available manifests
+		fmt.Println("\n📋 Finding available benchmarks...")
+		manifests, err := findAvailableManifests()
+		if err != nil {
+			fmt.Printf("❌ Error finding manifests: %v\n", err)
+			return
+		}
+		if len(manifests) == 0 {
+			fmt.Println("❌ No benchmark manifests found in benchmarks/presets/")
+			return
+		}
+		fmt.Println("\n🎯 Available Benchmarks:")
+		for i, m := range manifests {
+			fmt.Printf("%d. %s (%s backend)\n", i+1, m.Name, m.Backend)
+			fmt.Printf("   Model: %s, Precision: %s, Batch Size: %d\n", m.Model, m.Precision, m.BatchSize)
+		}
+		idx := getUserChoice(len(manifests))
+		if idx == 0 {
+			fmt.Println("👋 Goodbye!")
+			return
+		}
+		fmt.Printf("\n🚀 Running benchmark: %s\n", manifests[idx-1].Name)
+		runManifest(manifests[idx-1])
+	}
+}
 
-	// Step 5: Run the benchmark
-	runManifest(selectedManifest)
+func runQuickONNX(cpuOnly bool) {
+	// Create a temporary manifest for a 30s ONNX quick test
+	provider := "cpu"
+	if !cpuOnly {
+		provider = "cuda"
+	}
+	// Use options.container to force container execution for consistent deps
+	content := fmt.Sprintf("name: quick-onnx-%s\nbackend: onnx\nmodel: \nprecision: fp32\nbatch_size: 1\nduration: 30s\nmetrics:\n  - latency_ms\n  - inferences_per_second\noptions:\n  container: \"true\"\n  ort_provider: %s\n", provider, provider)
+	tmp, err := os.CreateTemp("", "aibench-quick-onnx-*.yaml")
+	if err != nil {
+		fmt.Printf("❌ Error creating temp manifest: %v\n", err)
+		return
+	}
+	defer os.Remove(tmp.Name())
+	if _, err := tmp.WriteString(content); err != nil {
+		fmt.Printf("❌ Error writing temp manifest: %v\n", err)
+		return
+	}
+	tmp.Close()
+
+	runner.RunBenchmark(tmp.Name())
 }
 
 func findAvailableManifests() ([]*manifest.BenchmarkManifest, error) {
