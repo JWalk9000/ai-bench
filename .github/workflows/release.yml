@@ -52,6 +52,12 @@ jobs:
           context: adapters/vllm-adapter
           push: true
           tags: ghcr.io/${{ steps.repo.outputs.repo }}/vllm-adapter:${{ github.ref_name }},ghcr.io/${{ steps.repo.outputs.repo }}/vllm-adapter:latest
+      - name: Build and push Ollama adapter
+        uses: docker/build-push-action@v5
+        with:
+          context: adapters/ollama-adapter
+          push: true
+          tags: ghcr.io/${{ steps.repo.outputs.repo }}/ollama-adapter:${{ github.ref_name }},ghcr.io/${{ steps.repo.outputs.repo }}/ollama-adapter:latest
       - name: Build and push CPU adapter
         uses: docker/build-push-action@v5
         with:

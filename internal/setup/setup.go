@@ -128,6 +128,7 @@ func pullAdapterImages(registryBase string) error {
             registryBase + "/onnx-adapter:latest",
             registryBase + "/trt-adapter:latest",
             registryBase + "/vllm-adapter:latest",
+            registryBase + "/ollama-adapter:latest",
         }
         for _, img := range images {
             fmt.Printf("Pulling adapter image: %s\n", img)
@@ -141,6 +142,7 @@ func pullAdapterImages(registryBase string) error {
             registryBase + "/onnx-adapter:latest",
             registryBase + "/trt-adapter:latest",
             registryBase + "/vllm-adapter:latest",
+            registryBase + "/ollama-adapter:latest",
         }
         for _, img := range images {
             fmt.Printf("Pulling adapter image: %s\n", img)

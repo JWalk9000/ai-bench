@@ -161,6 +161,8 @@ func adapterPathForBackend(backend string) (string, bool) {
 		return "adapters/onnx-adapter/entrypoint.sh", true
 	case "vllm":
 		return "adapters/vllm-adapter/entrypoint.sh", true
+	case "ollama":
+		return "adapters/ollama-adapter/entrypoint.sh", true
 	case "cpu":
 		return "adapters/cpu-adapter/entrypoint.sh", true
 	default:
@@ -181,6 +183,8 @@ func containerImageForBackend(backend string) string {
 		return reg + "/onnx-adapter:latest"
 	case "vllm":
 		return reg + "/vllm-adapter:latest"
+	case "ollama":
+		return reg + "/ollama-adapter:latest"
 	case "cpu":
 		return reg + "/cpu-adapter:latest"
 	default:

@@ -1,0 +1,16 @@
+name: ollama-local-llama3
+backend: ollama
+model: llama3:latest
+precision: fp16
+batch_size: 1
+duration: 60s
+metrics:
+  - tokens_per_second
+  - latency_ms
+  - tokens_generated
+options:
+  ollama_url: http://localhost:11434
+  prompt: "The quick brown fox jumps over the lazy dog."
+  num_predict: "64"
+  # To run in container instead of local script, uncomment:
+  # container: "true"
